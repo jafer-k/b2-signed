@@ -55,12 +55,12 @@ export default async function handler(req, res) {
     return res.status(401).json({ error: 'unauthorized' });
   }
 
-  // ── Health check (GET /api/sql?health) ───────────────────────────────
+  // ── Health check (GET /api/db?health) ───────────────────────────────
   if (req.method === 'GET' && req.query && req.query.health !== undefined) {
     const started = Date.now();
     try {
       const result = await withTimeout(
-        db.execute('SELECT COUNT(*) AS n FROM "b2_cloud"'),
+        db.execute('SELECT COUNT(*) AS n FROM "media"'),
         4000
       );
       const rows = result.rows || [];
@@ -68,7 +68,7 @@ export default async function handler(req, res) {
       return res.status(200).json({
         ok: true,
         db: 'connected',
-        table: 'b2_cloud',
+        table: 'media',
         rowCount,
         latencyMs: Date.now() - started,
         timestamp: new Date().toISOString(),
@@ -81,26 +81,6 @@ export default async function handler(req, res) {
         latencyMs: Date.now() - started,
         timestamp: new Date().toISOString(),
       });
-    }
-  }
-
-  // ── Legacy GET ?file_key=… (b2_cloud lookup) ─────────────────────────
-  if (req.method === 'GET' && typeof req.query?.file_key === 'string'
-      && req.query.file_key.trim() && !req.query?.sql) {
-    const fileKey = req.query.file_key.trim();
-    try {
-      const result = await db.execute({
-        sql: `SELECT "file_key", "video_url", "image_url", "file_size", "status", "created_at"
-              FROM "b2_cloud"
-              WHERE "file_key" = ?
-              LIMIT 1`,
-        args: [fileKey],
-      });
-      if (!result.rows.length)
-        return res.status(404).json({ error: 'file_key not found in b2_cloud' });
-      return res.status(200).json({ row: result.rows[0] });
-    } catch (e) {
-      return res.status(500).json({ error: e.message });
     }
   }
 
